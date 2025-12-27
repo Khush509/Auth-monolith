@@ -1,0 +1,49 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id              String         @id @default(uuid())
+  email           String         @unique
+  username        String?        @unique
+  password        String? // Nullable because OAuth users might not have a password
+  isEmailVerified Boolean        @default(false)
+  createdAt       DateTime       @default(now())
+  updatedAt       DateTime       @updatedAt
+  identities      AuthIdentity[]
+  otps            Otp[]
+
+  @@map("users")
+}
+
+model AuthIdentity {
+  id           String   @id @default(uuid())
+  provider     String // google, facebook, microsoft, local
+  providerId   String // The ID from the provider (or email for local)
+  accessToken  String?
+  refreshToken String?
+  profileData  Json? // Store extra profile info
+  userId       String
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt    DateTime @default(now())
+
+  @@unique([provider, providerId])
+  @@map("auth_identities")
+}
+
+model Otp {
+  id        String   @id @default(uuid())
+  email     String
+  code      String
+  type      String   @default("LOGIN") // LOGIN, RESET_PASSWORD, VERIFY_EMAIL
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+  user      User?    @relation(fields: [email], references: [email], onDelete: Cascade) // Optional relation if user exists
+
+  @@map("otps")
+}
